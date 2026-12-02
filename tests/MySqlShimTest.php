@@ -70,6 +70,43 @@ class MySqlShimTest extends \Yoast\PHPUnitPolyfills\TestCases\TestCase
         $this->assertConnection($mysql); 
     }
 
+    /**
+     * @dataProvider mysql_connect_socket_provider
+     */
+    public function test_mysql_connect_socket($hostPrefix, $flags)
+    {
+        if (getenv('MYSQL_SOCKET') === false) {
+            $this->markTestSkipped('Set MYSQL_SOCKET to the path of the MySQL server unix socket to run this test');
+        }
+
+        $mysql = mysql_connect($hostPrefix . getenv('MYSQL_SOCKET'), static::$username, static::$password, false, $flags);
+        $this->assertConnection($mysql);
+        $this->assertStringContainsString('UNIX socket', mysql_get_host_info($mysql));
+        mysql_close($mysql);
+    }
+
+    /**
+     * @dataProvider mysql_connect_socket_provider
+     */
+    public function test_mysql_connect_socket_missing($hostPrefix, $flags)
+    {
+        $this->expectWarning();
+        $this->expectWarningMessageMatches('/No such file or directory/');
+        mysql_connect($hostPrefix . '/nonexistent/mysql.sock', static::$username, static::$password, false, $flags);
+    }
+
+    public static function mysql_connect_socket_provider()
+    {
+        return array(
+            array(':', 0),
+            array(':', MYSQL_CLIENT_COMPRESS),
+            array('localhost:', 0),
+            array('localhost:', MYSQL_CLIENT_COMPRESS),
+            array('p::', 0),
+            array('p:localhost:', MYSQL_CLIENT_COMPRESS),
+        );
+    }
+
     public function test_mysql_connect_fail_warning()
     {
         $this->expectWarning();

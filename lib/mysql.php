@@ -56,14 +56,18 @@ namespace {
                 $password = ini_get('mysqli.default_pw') ?: null;
             }
 
+            /* A unix socket can be specified as [hostname]:/path/to/socket, e.g. localhost:/tmp/mysql.sock */
             $socket = '';
-            if (strpos($hostname, ':/') === 0) {
-                // it's a unix socket
-                $socket = $hostname;
-                $hostname = 'localhost';
+            $socketPos = strpos((string) $hostname, ':/');
+            if ($socketPos !== false) {
+                $socket = substr($hostname, $socketPos + 1);
+                $hostname = substr($hostname, 0, $socketPos);
+                if ($hostname === '' || $hostname === 'p:') {
+                    $hostname .= 'localhost';
+                }
             }
 
-            $hash = sha1($hostname . $username . $flags);
+            $hash = sha1($hostname . $socket . $username . $flags);
             /* persistent connections start with p: */
             /* don't use a cached link for those */
             if ($hostname[1] !== ':' && isset(MySQL::$connections[$hash])) {
@@ -82,7 +86,7 @@ namespace {
 
             /* No flags, means we can use mysqli_connect() */
             if ($flags === 0) {
-                $conn = mysqli_connect($hostname, $username, $password, '', $port);
+                $conn = mysqli_connect($hostname, $username, $password, '', $port, $socket);
                 if (!$conn instanceof mysqli) {
                     return false;
                 }
@@ -95,9 +99,9 @@ namespace {
 
             /* Flags means we need to use mysqli_real_connect() instead, and handle exceptions */
             try {
-                MySQL::$last_connection = $conn = mysqli_init();
+                $conn = mysqli_init();
 
-                mysqli_real_connect(
+                $connected = mysqli_real_connect(
                     $conn,
                     $hostname,
                     $username,
@@ -110,13 +114,14 @@ namespace {
 
                 // @codeCoverageIgnoreStart
                 // PHPUnit turns the warning from mysqli_real_connect into an exception, so this never runs
-                if ($conn === false) {
+                if ($connected === false) {
                     return false;
                 }
                 // @codeCoverageIgnoreEnd
 
                 $conn->hash = $hash; // @phpstan-ignore-line
                 MySQL::$connections[$hash] = array('refcount' => 1, 'conn' => $conn);
+                MySQL::$last_connection = $conn;
 
                 return $conn;
             } catch (Throwable $e) {
