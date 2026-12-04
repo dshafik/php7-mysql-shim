@@ -63,7 +63,7 @@ namespace {
                 $hostname = 'localhost';
             }
 
-            $hash = sha1($hostname . $username . $flags);
+            $hash = sha1(serialize(array($hostname, $username, $password, $flags)));
             /* persistent connections start with p: */
             /* don't use a cached link for those */
             if ($hostname[1] !== ':' && isset(MySQL::$connections[$hash])) {
@@ -150,14 +150,14 @@ namespace {
                 // @codeCoverageIgnoreEnd
             }
 
+            $return = true;
             if (isset(MySQL::$connections[$link->hash])) {
                 MySQL::$connections[$link->hash]['refcount'] -= 1;
-            }
 
-            $return = true;
-            if (MySQL::$connections[$link->hash]['refcount'] === 0) {
-                $return = mysqli_close($link);
-                unset(MySQL::$connections[$link->hash]);
+                if (MySQL::$connections[$link->hash]['refcount'] === 0) {
+                    $return = mysqli_close($link);
+                    unset(MySQL::$connections[$link->hash]);
+                }
             }
 
             if ($isDefault) {

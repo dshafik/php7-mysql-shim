@@ -127,6 +127,16 @@ class MySqlShimTest extends \Yoast\PHPUnitPolyfills\TestCases\TestCase
         $this->assertEquals($id, $id2);
     }
 
+    public function test_mysql_connect_multi_wrong_password()
+    {
+        $conn = mysql_connect(static::$host, static::$username, static::$password);
+        $this->assertConnection($conn);
+
+        $this->expectWarning();
+        $this->expectWarningMessageMatches("/^mysql(i?)_connect\(\): (\(HY000\/1045\): )?Access denied for user '" . preg_quote(static::$username, '/') . "'@'(.*?)' \(using password: YES\)$/");
+        mysql_connect(static::$host, static::$username, static::$password . 'wrong');
+    }
+
     public function test_mysql_pconnect()
     {
         $conn = mysql_pconnect(static::$host, static::$username, static::$password);
@@ -879,6 +889,15 @@ class MySqlShimTest extends \Yoast\PHPUnitPolyfills\TestCases\TestCase
     {
         mysql_connect(static::$host, static::$username, static::$password);
         $this->assertTrue(mysql_close());
+    }
+
+    public function test_mysql_close_pconnect_multi()
+    {
+        $conn = mysql_pconnect(static::$host, static::$username, static::$password);
+        $conn2 = mysql_pconnect(static::$host, static::$username, static::$password);
+
+        $this->assertTrue(mysql_close($conn));
+        $this->assertTrue(mysql_close($conn2));
     }
 
     public function test_mysql_close_fail()
